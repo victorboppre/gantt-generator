@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Construtor de JSON para Projetos</title>
+    <!-- Carrega o Tailwind CSS para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Define a fonte Inter */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Estilo para a tabela de atividades */
+        .activity-table th, .activity-table td {
+            padding: 0.75rem;
+            text-align: left;
+        }
+        .activity-table th {
+            font-weight: 600;
+            color: #4a5568;
+            background-color: #edf2f7;
+        }
+        .activity-table tr:nth-child(even) {
+            background-color: #ffffff;
+        }
+        .activity-table tr:hover {
+            background-color: #e2e8f0;
+        }
+        /* Estilo para o campo de texto grande do JSON */
+        #jsonOutput {
+            min-height: 200px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        
+        <!-- NOVO: Link para a página inicial -->
+        <a href="index.html" class="flex items-center text-sm font-medium text-blue-600 hover:text-blue-800 transition duration-150 mb-4">
+            <span class="text-xl mr-2">🏠</span> Voltar para a Página Inicial
+        </a>
+
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 border-b pb-2">
+            ⚙️ Construtor de JSON de Projeto
+        </h1>
+
+        <!-- Seção de Informações do Projeto -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Informações Gerais do Projeto</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="project_name" class="block text-sm font-medium text-gray-700 mb-1">Nome do Projeto</label>
+                    <input type="text" id="project_name" placeholder="Ex: Nova Logo" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" oninput="updateProjectInfo()">
+                </div>
+                <div>
+                    <label for="Start_date" class="block text-sm font-medium text-gray-700 mb-1">Data de Início</label>
+                    <input type="date" id="Start_date" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" onchange="updateProjectInfo()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Seção de Adicionar Atividade -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Adicionar Nova Atividade</h2>
+            
+            <!-- ALTERAÇÃO: Usando grid de 2 colunas para campos e botão abaixo -->
+            <form id="activityForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <!-- Coluna 1: ID e Nome -->
+                <div class="grid grid-cols-3 gap-4">
+                    <!-- ID -->
+                    <div class="col-span-1">
+                        <label for="activity_id" class="block text-sm font-medium text-gray-700 mb-1">ID</label>
+                        <input type="text" id="activity_id" required placeholder="Ex: 1" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <!-- Nome -->
+                    <div class="col-span-2">
+                        <label for="activity_name" class="block text-sm font-medium text-gray-700 mb-1">Nome da Atividade</label>
+                        <input type="text" id="activity_name" required placeholder="Ex: Finalizar design" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                </div>
+
+                <!-- Coluna 2: Dependências e Tempo -->
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- Dependências -->
+                    <div>
+                        <label for="activity_depends" class="block text-sm font-medium text-gray-700 mb-1">Dependências (IDs, vírgula)</label>
+                        <input type="text" id="activity_depends" placeholder="Ex: 1,2" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <!-- Tempo de Execução -->
+                    <div>
+                        <label for="activity_time" class="block text-sm font-medium text-gray-700 mb-1">Tempo (dias)</label>
+                        <input type="number" id="activity_time" required min="1" value="1" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                </div>
+
+                <!-- Botão de Adicionar - Ocupa uma linha completa no mobile e está centralizado no desktop -->
+                <div class="md:col-span-2 flex justify-center pt-2">
+                    <button type="submit" class="w-full md:w-1/2 lg:w-1/3 px-6 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-150 ease-in-out">
+                        ➕ Adicionar Atividade
+                    </button>
+                </div>
+
+            </form>
+        </div>
+
+        <!-- Lista de Atividades -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8 overflow-x-auto">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Atividades Cadastradas (<span id="activityCount">0</span>)</h2>
+            <table class="min-w-full divide-y divide-gray-200 activity-table">
+                <thead class="bg-gray-50 rounded-t-lg">
+                    <tr>
+                        <th class="rounded-tl-lg">ID</th>
+                        <th>Nome</th>
+                        <th>Dependências</th>
+                        <th>Tempo (dias)</th>
+                        <th class="rounded-tr-lg">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="activitiesList" class="bg-white divide-y divide-gray-200">
+                    <!-- Atividades serão injetadas aqui pelo JS -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Seção de Exportação JSON -->
+        <div class="bg-white p-6 rounded-xl shadow-lg">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">JSON Final</h2>
+
+            <div class="flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-4 mb-4">
+                <button onclick="exportJson()" class="flex-1 px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-md hover:bg-blue-700 transition duration-150 ease-in-out flex items-center justify-center">
+                    💾 Exportar JSON (Baixar Arquivo)
+                </button>
+                <button onclick="copyJson()" class="flex-1 px-6 py-3 bg-indigo-600 text-white font-bold rounded-lg shadow-md hover:bg-indigo-700 transition duration-150 ease-in-out flex items-center justify-center">
+                    📋 Copiar JSON
+                </button>
+            </div>
+
+            <!-- Campo de Visualização do JSON -->
+            <textarea id="jsonOutput" readonly class="w-full p-4 border border-gray-300 bg-gray-50 rounded-lg text-sm text-gray-800 resize-none"></textarea>
+            <div id="messageBox" class="mt-3 p-3 bg-blue-100 text-blue-700 rounded-lg hidden"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // Data inicial do projeto, agora VAZIA
+        let projectData = {
+            "project_name": "",
+            "Start_date": "",
+            "atividades": []
+        };
+
+        const elements = {
+            projectName: document.getElementById('project_name'),
+            startDate: document.getElementById('Start_date'),
+            activitiesList: document.getElementById('activitiesList'),
+            activityCount: document.getElementById('activityCount'),
+            jsonOutput: document.getElementById('jsonOutput'),
+            activityForm: document.getElementById('activityForm'),
+            messageBox: document.getElementById('messageBox')
+        };
+
+        // Função para mostrar uma mensagem de feedback
+        function showMessage(text, isError = false) {
+            elements.messageBox.textContent = text;
+            elements.messageBox.className = `mt-3 p-3 rounded-lg block ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+            setTimeout(() => {
+                elements.messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Função para atualizar as informações do projeto
+        function updateProjectInfo() {
+            projectData.project_name = elements.projectName.value;
+            projectData.Start_date = elements.startDate.value;
+            updateJsonOutput();
+        }
+
+        // Função para renderizar a lista de atividades na interface
+        function renderActivities() {
+            elements.activitiesList.innerHTML = '';
+            elements.activityCount.textContent = projectData.atividades.length;
+
+            projectData.atividades.forEach(activity => {
+                const dependsDisplay = activity.depends.length > 0
+                    ? activity.depends.join(', ')
+                    : 'Nenhuma';
+
+                const row = document.createElement('tr');
+                row.className = 'transition duration-100 ease-in-out';
+                row.innerHTML = `
+                    <td class="font-mono text-sm text-gray-600">${activity.id}</td>
+                    <td class="font-medium text-gray-900">${activity.name}</td>
+                    <td class="text-sm text-gray-600">${dependsDisplay}</td>
+                    <td class="text-sm text-gray-600">${activity.execution_time}</td>
+                    <td>
+                        <button onclick="deleteActivity('${activity.id}')"
+                                class="text-red-500 hover:text-red-700 font-semibold transition duration-150 ease-in-out p-1 rounded-full hover:bg-red-50">
+                            Remover
+                        </button>
+                    </td>
+                `;
+                elements.activitiesList.appendChild(row);
+            });
+
+            updateJsonOutput();
+        }
+
+        // Função para adicionar uma nova atividade
+        function addActivity(event) {
+            event.preventDefault();
+
+            const newId = document.getElementById('activity_id').value.trim();
+            const name = document.getElementById('activity_name').value.trim();
+            const dependsRaw = document.getElementById('activity_depends').value.trim();
+            const executionTime = parseInt(document.getElementById('activity_time').value, 10);
+
+            if (!newId || !name || isNaN(executionTime) || executionTime < 1) {
+                showMessage('Preencha todos os campos obrigatórios corretamente.', true);
+                return;
+            }
+
+            // Verifica se o ID já existe
+            const idExists = projectData.atividades.some(a => a.id === newId);
+            if (idExists) {
+                showMessage(`O ID "${newId}" já está sendo usado. Por favor, use um ID único.`, true);
+                return;
+            }
+
+            // Converte a string de dependências em um array de strings
+            const dependsArray = dependsRaw
+                .split(',')
+                .map(d => d.trim())
+                .filter(d => d !== '');
+
+            const newActivity = {
+                id: newId,
+                name: name,
+                depends: dependsArray,
+                execution_time: executionTime
+            };
+
+            projectData.atividades.push(newActivity);
+
+            // Limpa o formulário e sugere o próximo ID (se for numérico)
+            elements.activityForm.reset();
+            // Calcula o próximo ID baseado no maior ID numérico existente
+            const nextId = projectData.atividades.reduce((max, current) => Math.max(max, parseInt(current.id) || 0), 0) + 1;
+            // Define o ID sugerido no campo. Se for 1, mantém 1. Se não for numérico, limpa.
+            document.getElementById('activity_id').value = nextId > 0 ? nextId : '1';
+
+            renderActivities();
+            showMessage(`Atividade "${name}" adicionada com sucesso!`);
+        }
+
+        // Função para deletar uma atividade
+        function deleteActivity(id) {
+            const initialLength = projectData.atividades.length;
+            projectData.atividades = projectData.atividades.filter(activity => activity.id !== id);
+
+            if (projectData.atividades.length < initialLength) {
+                renderActivities();
+                showMessage(`Atividade com ID ${id} removida.`);
+            } else {
+                showMessage(`Erro ao remover a atividade com ID ${id}.`, true);
+            }
+        }
+
+        // Função para atualizar o campo de texto JSON
+        function updateJsonOutput() {
+            // Usa JSON.stringify para formatar o objeto JSON com indentação de 2 espaços
+            elements.jsonOutput.value = JSON.stringify(projectData, null, 2);
+        }
+
+        // Função para copiar o JSON para a área de transferência
+        function copyJson() {
+            const jsonText = elements.jsonOutput.value;
+            // Usa execCommand('copy') como fallback para garantir a compatibilidade
+            try {
+                navigator.clipboard.writeText(jsonText).then(() => {
+                    showMessage('JSON copiado para a área de transferência!');
+                }).catch(() => {
+                    // Fallback se o clipboard API falhar
+                    elements.jsonOutput.select();
+                    document.execCommand('copy');
+                    showMessage('JSON copiado para a área de transferência (usando fallback)!');
+                });
+            } catch (err) {
+                elements.jsonOutput.select();
+                document.execCommand('copy');
+                showMessage('JSON copiado para a área de transferência (usando fallback)!');
+            }
+        }
+
+        // Função para exportar e baixar o arquivo JSON
+        function exportJson() {
+            const jsonString = JSON.stringify(projectData, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const filename = projectData.project_name ? projectData.project_name.replace(/ /g, '_') : 'projeto_exportado';
+            a.download = `${filename}.json`;
+            
+            // Simula o clique para iniciar o download
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showMessage('Arquivo JSON baixado com sucesso!');
+        }
+
+        // Inicialização da interface
+        function initialize() {
+            // 1. Preencher os campos de informação do projeto (agora estarão vazios)
+            elements.projectName.value = projectData.project_name;
+            elements.startDate.value = projectData.Start_date;
+
+            // 2. Definir o próximo ID sugerido: como a lista está vazia, sugere '1'
+            const nextId = projectData.atividades.reduce((max, current) => Math.max(max, parseInt(current.id) || 0), 0) + 1;
+            document.getElementById('activity_id').value = nextId > 0 ? nextId : '1';
+
+            // 3. Renderizar a lista inicial e a saída JSON
+            renderActivities();
+
+            // 4. Configurar o listener do formulário
+            elements.activityForm.addEventListener('submit', addActivity);
+        }
+
+        // Executa a função de inicialização quando a página carrega
+        window.onload = initialize;
+    </script>
+
+</body>
+</html>
