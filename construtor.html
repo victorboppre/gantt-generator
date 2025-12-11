@@ -39,7 +39,7 @@
 
     <div class="max-w-4xl mx-auto">
         
-        <!-- NOVO: Link para a página inicial -->
+        <!-- Link para a página inicial -->
         <a href="index.html" class="flex items-center text-sm font-medium text-blue-600 hover:text-blue-800 transition duration-150 mb-4">
             <span class="text-xl mr-2">🏠</span> Voltar para a Página Inicial
         </a>
@@ -62,6 +62,20 @@
                 </div>
             </div>
         </div>
+        
+        <!-- NOVO: Seção de Importar Projeto -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Importar Projeto JSON</h2>
+            <label for="jsonFileImport" class="block">
+                <!-- O input de arquivo está escondido, e o clique é acionado pelo botão -->
+                <input type="file" id="jsonFileImport" accept=".json" class="hidden" onchange="importJsonFile(event)">
+                <button type="button" onclick="document.getElementById('jsonFileImport').click()" class="w-full px-6 py-3 bg-purple-600 text-white font-bold rounded-lg shadow-md hover:bg-purple-700 transition duration-150 ease-in-out">
+                    📤 Carregar Arquivo JSON (Substituir Projeto Atual)
+                </button>
+            </label>
+            <p class="text-sm text-gray-500 mt-2 text-center">A importação irá substituir completamente os dados do projeto atual.</p>
+        </div>
+        <!-- FIM NOVO: Seção de Importar Projeto -->
 
         <!-- Seção de Adicionar Atividade -->
         <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
@@ -93,7 +107,7 @@
                     </div>
                     <!-- Tempo de Execução -->
                     <div>
-                        <label for="activity_time" class="block text-sm font-medium text-gray-700 mb-1">Tempo (dias)</label>
+                        <label for="activity_time" class="block text-sm font-medium text-gray-700 mb-1">Tempo (dias úteis ou semanas)</label>
                         <input type="number" id="activity_time" required min="1" value="1" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
                     </div>
                 </div>
@@ -162,7 +176,8 @@
             activityCount: document.getElementById('activityCount'),
             jsonOutput: document.getElementById('jsonOutput'),
             activityForm: document.getElementById('activityForm'),
-            messageBox: document.getElementById('messageBox')
+            messageBox: document.getElementById('messageBox'),
+            jsonFileImport: document.getElementById('jsonFileImport')
         };
 
         // Função para mostrar uma mensagem de feedback
@@ -179,6 +194,55 @@
             projectData.project_name = elements.projectName.value;
             projectData.Start_date = elements.startDate.value;
             updateJsonOutput();
+        }
+
+        // Função para importar dados de um arquivo JSON
+        function importJsonFile(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            if (file.type !== "application/json") {
+                showMessage("Por favor, selecione um arquivo JSON válido.", true);
+                return;
+            }
+
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+
+                    // Validação de estrutura mínima
+                    if (!importedData.project_name || importedData.atividades === undefined) {
+                        showMessage("Estrutura do arquivo JSON inválida. Faltam campos essenciais (project_name ou atividades).", true);
+                        return;
+                    }
+
+                    // Carrega os dados
+                    projectData = importedData;
+
+                    // Atualiza a interface
+                    elements.projectName.value = projectData.project_name || '';
+                    elements.startDate.value = projectData.Start_date || '';
+                    
+                    // Re-inicializa para atualizar o contador, lista e sugerir próximo ID
+                    initialize(); 
+
+                    showMessage("Projeto importado com sucesso!");
+                    
+                } catch (error) {
+                    console.error("Erro ao parsear JSON:", error);
+                    showMessage("Erro ao ler o arquivo: Certifique-se de que é um JSON válido.", true);
+                }
+            };
+
+            reader.onerror = () => {
+                showMessage("Erro ao ler o arquivo.", true);
+            };
+
+            reader.readAsText(file);
         }
 
         // Função para renderizar a lista de atividades na interface
@@ -318,19 +382,22 @@
 
         // Inicialização da interface
         function initialize() {
-            // 1. Preencher os campos de informação do projeto (agora estarão vazios)
-            elements.projectName.value = projectData.project_name;
-            elements.startDate.value = projectData.Start_date;
+            // 1. Preencher os campos de informação do projeto (agora estarão vazios ou com dados importados)
+            elements.projectName.value = projectData.project_name || '';
+            elements.startDate.value = projectData.Start_date || '';
 
-            // 2. Definir o próximo ID sugerido: como a lista está vazia, sugere '1'
+            // 2. Definir o próximo ID sugerido:
             const nextId = projectData.atividades.reduce((max, current) => Math.max(max, parseInt(current.id) || 0), 0) + 1;
             document.getElementById('activity_id').value = nextId > 0 ? nextId : '1';
 
             // 3. Renderizar a lista inicial e a saída JSON
             renderActivities();
-
-            // 4. Configurar o listener do formulário
-            elements.activityForm.addEventListener('submit', addActivity);
+            
+            // 4. Configurar o listener do formulário (apenas uma vez)
+            if (!elements.activityForm.hasEventListener) {
+                elements.activityForm.addEventListener('submit', addActivity);
+                elements.activityForm.hasEventListener = true;
+            }
         }
 
         // Executa a função de inicialização quando a página carrega
@@ -338,4 +405,4 @@
     </script>
 
 </body>
-</html>
+</html>/
