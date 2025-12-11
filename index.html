@@ -3,31 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gráfico de Gantt Interativo</title>
+    <title>Construtor e Visualizador de Projeto Gantt</title>
+    <!-- Carrega o Tailwind CSS para estilização rápida e responsiva -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         /* Define a fonte Inter */
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f4f7f9;
+            background-color: #f7f9fb;
         }
         .container {
             max-width: 1400px;
             margin: auto;
         }
-        canvas {
+        /* Estilos da Tabela de Atividades */
+        .activity-table th, .activity-table td {
+            padding: 0.75rem;
+            text-align: left;
+        }
+        .activity-table th {
+            font-weight: 600;
+            color: #4a5568;
+            background-color: #edf2f7;
+        }
+        .activity-table tr:nth-child(even) {
+            background-color: #ffffff;
+        }
+        .activity-table tr:hover {
+            background-color: #e2e8f0;
+        }
+        /* Estilo para o campo de texto grande do JSON */
+        #jsonOutput {
+            min-height: 200px;
+        }
+        
+        /* Estilos do Gráfico de Gantt (do index.html) */
+        #gantt-canvas {
             border: 1px solid #e0e0e0;
             background-color: #ffffff;
             width: 100%; 
             height: auto;
-            min-height: 200px;
-            /* Garante que o canvas seja o alvo dos eventos do mouse */
+            min-height: 300px; /* Altura mínima para visualização */
             position: relative; 
         }
-        #activities-table-container {
-            max-height: 400px;
-            overflow-y: auto;
+        /* Estilo para o tooltip flutuante do Gantt */
+        #tooltip {
+            position: absolute;
+            background: #333;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 100;
+        }
+        #tooltip.visible {
+            opacity: 1;
         }
         /* Estilo para destacar a linha crítica */
         .critical-row {
@@ -36,739 +69,639 @@
         .critical-row:hover {
              background-color: #fee2e2; /* Red 100 */
         }
-        .empty-state {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 200px;
-            color: #9ca3af;
-            font-size: 1.125rem;
+        .empty-activity-list {
             text-align: center;
-            flex-direction: column;
+            padding: 2rem;
+            color: #718096;
         }
-        
-        /* Estilo para o Tooltip */
-        #gantt-tooltip {
-            position: absolute;
-            background-color: #1f2937; /* Gray 800 */
-            color: white;
-            padding: 8px 12px;
-            border-radius: 6px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            pointer-events: none; /* Ignora eventos do mouse na tooltip */
-            opacity: 0;
-            transition: opacity 0.2s;
-            z-index: 1000;
-            font-size: 12px;
-            white-space: nowrap;
-        }
-        #gantt-tooltip.visible {
-            opacity: 0.95;
-        }
-
     </style>
 </head>
-<body class="p-4 sm:p-6 lg:p-8">
+<body class="p-4 md:p-8">
 
-    <div class="container bg-white shadow-xl rounded-xl p-6 md:p-10">
-        <h1 id="project-title" class="text-3xl font-bold text-gray-800 mb-2">Gráfico de Gantt: Nenhuma Atividade Carregada</h1>
-        <p class="text-gray-600 mb-4">Análise de Cronograma baseada em Semanas.</p>
+    <div class="max-w-6xl mx-auto container">
         
-        <!-- Controles de Importação, Unidade de Tempo e NOVO BOTÃO DE CONSTRUTOR -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-            
-            <!-- Controle de Importação -->
-            <div class="p-4 bg-gray-100 rounded-lg border border-gray-300">
-                <label for="jsonFileInput" class="block text-sm font-medium text-gray-700 mb-2">
-                    Importar Dados do Projeto (JSON):
-                </label>
-                <input type="file" id="jsonFileInput" accept=".json" class="block w-full text-sm text-gray-900 
-                    border border-gray-300 rounded-lg cursor-pointer bg-white 
-                    focus:outline-none file:mr-4 file:py-2 file:px-4 
-                    file:rounded-full file:border-0 file:text-sm file:font-semibold
-                    file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100
-                ">
-                <p id="import-status" class="mt-2 text-sm text-red-600"></p>
-            </div>
+        <!-- Link para a página inicial (ajuste se necessário) -->
+        <a href="#" class="flex items-center text-sm font-medium text-blue-600 hover:text-blue-800 transition duration-150 mb-4">
+            <span class="text-xl mr-2">🏠</span> Voltar para a Página Inicial
+        </a>
 
-            <!-- Controle da Unidade de Tempo -->
-            <div class="p-4 bg-gray-100 rounded-lg border border-gray-300 flex items-center justify-between">
-                <label for="unitSwitch" class="text-sm font-medium text-gray-700">
-                    Unidade de Duração: <span id="unit-label" class="font-bold text-indigo-700">Semanas Úteis (5 dias/unidade)</span>
-                </label>
-                <!-- O checkbox está "checked" por padrão para Semanas Úteis (5 dias) -->
-                <input type="checkbox" id="unitSwitch" checked class="h-6 w-6 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
-            </div>
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 border-b pb-2">
+            📊 Construtor e Visualizador de Projeto Gantt
+        </h1>
 
-            <!-- Botão de Exportação CSV -->
-            <div class="p-4 bg-gray-100 rounded-lg border border-gray-300 flex items-center justify-center">
-                <button id="exportCsvButton" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors disabled:bg-gray-400 flex items-center justify-center" disabled>
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    Exportar Detalhes (CSV)
+        <!-- Seção de Informações do Projeto -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Informações Gerais do Projeto</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label for="project_name" class="block text-sm font-medium text-gray-700 mb-1">Nome do Projeto</label>
+                    <input type="text" id="project_name" placeholder="Ex: Nova Logo" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" oninput="updateProjectInfo()">
+                </div>
+                <div>
+                    <label for="Start_date" class="block text-sm font-medium text-gray-700 mb-1">Data de Início</label>
+                    <input type="date" id="Start_date" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" onchange="updateProjectInfo()">
+                </div>
+                <div class="flex items-end">
+                     <!-- Campo de data de término (somente leitura) -->
+                    <div class="w-full">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Data de Término Estimada</label>
+                        <input type="text" id="end_date" readonly class="w-full p-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 cursor-not-allowed" value="N/A">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visualização do Gráfico de Gantt -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Gráfico de Gantt (Caminho Crítico em Vermelho)</h2>
+            <div id="gantt-chart-container" class="relative">
+                <canvas id="gantt-canvas"></canvas>
+                <!-- Tooltip para exibir detalhes da barra -->
+                <div id="tooltip"></div>
+            </div>
+        </div>
+        
+        <!-- Seção de Importar Projeto -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Importar Projeto JSON</h2>
+            <label for="jsonFileImport" class="block">
+                <!-- O input de arquivo está escondido, e o clique é acionado pelo botão -->
+                <input type="file" id="jsonFileImport" accept=".json" class="hidden" onchange="importJsonFile(event)">
+                <button type="button" onclick="document.getElementById('jsonFileImport').click()" class="w-full px-6 py-3 bg-purple-600 text-white font-bold rounded-lg shadow-md hover:bg-purple-700 transition duration-150 ease-in-out">
+                    📤 Carregar Arquivo JSON (Substituir Projeto Atual)
                 </button>
-            </div>
+            </label>
+            <p class="text-sm text-gray-500 mt-2 text-center">A importação irá substituir completamente os dados do projeto atual.</p>
+        </div>
+
+        <!-- Seção de Adicionar Atividade -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Adicionar Nova Atividade</h2>
             
-            <!-- NOVO: Botão Gerar Arquivo (Construtor) -->
-            <div class="p-4 bg-gray-100 rounded-lg border border-gray-300 flex items-center justify-center">
-                <a href="construtor.html" class="w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Gerar Arquivo
-                </a>
-            </div>
+            <form id="activityForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <!-- Coluna 1: ID e Nome -->
+                <div class="grid grid-cols-3 gap-4">
+                    <!-- ID -->
+                    <div class="col-span-1">
+                        <label for="activity_id" class="block text-sm font-medium text-gray-700 mb-1">ID</label>
+                        <input type="text" id="activity_id" required placeholder="Ex: 1" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <!-- Nome -->
+                    <div class="col-span-2">
+                        <label for="activity_name" class="block text-sm font-medium text-gray-700 mb-1">Nome da Atividade</label>
+                        <input type="text" id="activity_name" required placeholder="Ex: Finalizar design" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                </div>
 
+                <!-- Coluna 2: Dependências, Tempo e UNIDADE DE TEMPO -->
+                <div class="grid grid-cols-3 gap-4">
+                    <!-- Dependências -->
+                    <div class="col-span-1">
+                        <label for="activity_depends" class="block text-sm font-medium text-gray-700 mb-1">Dependências (IDs)</label>
+                        <input type="text" id="activity_depends" placeholder="Ex: 1,2" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <!-- Tempo de Execução -->
+                    <div class="col-span-1">
+                        <label for="activity_time" class="block text-sm font-medium text-gray-700 mb-1">Duração</label>
+                        <input type="number" id="activity_time" required min="1" value="1" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <!-- Unidade de Tempo (Novo) -->
+                    <div class="col-span-1">
+                        <label for="activity_unit" class="block text-sm font-medium text-gray-700 mb-1">Unidade</label>
+                        <select id="activity_unit" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                            <option value="days">Dias Úteis</option>
+                            <option value="weeks">Semanas (5 dias úteis)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Botão de Adicionar - Ocupa uma linha completa no mobile e está centralizado no desktop -->
+                <div class="md:col-span-2 flex justify-center pt-2">
+                    <button type="submit" class="w-full md:w-1/2 lg:w-1/3 px-6 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-150 ease-in-out">
+                        ➕ Adicionar Atividade
+                    </button>
+                </div>
+
+            </form>
         </div>
 
-        <div id="project-info-summary" class="bg-indigo-50 border-l-4 border-indigo-500 text-indigo-800 p-4 rounded-lg mb-6">
-            <p class="font-semibold text-lg">Início do Projeto: <span id="start-date-display">N/A</span></p>
-            <p class="text-sm">Duração Total Estimada: <span id="duration-display">0 semanas</span></p>
-            <p class="text-sm">Conclusão Estimada: <span id="end-date-display">N/A</span></p>
-            <p class="mt-2 text-xs font-semibold">Legenda: <span class="bg-red-500 text-white px-2 py-0.5 rounded">Caminho Crítico (Folga 0)</span></p>
-        </div>
-
-        <!-- Container para o canvas do Gráfico de Gantt -->
-        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 relative">
-            <canvas id="ganttChart" class="w-full h-auto"></canvas>
-            <div id="empty-chart-message" class="empty-state hidden">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span>Importe um arquivo JSON para visualizar o Gráfico de Gantt.</span>
-            </div>
-        </div>
-
-        <h2 class="text-2xl font-semibold text-gray-800 mt-10 mb-4">Detalhes das Atividades (Cálculo CPM)</h2>
-        
-        <!-- Tabela de atividades -->
-        <div id="activities-table-container" class="shadow overflow-hidden border-b border-gray-200 sm:rounded-lg">
-            <table id="activitiesTable" class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50 sticky top-0">
+        <!-- Lista de Atividades -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8 overflow-x-auto">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Tabela de Atividades (<span id="activityCount">0</span>)</h2>
+            <table class="min-w-full divide-y divide-gray-200 activity-table">
+                <thead class="bg-gray-50 rounded-t-lg">
                     <tr>
-                        <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
-                        <th id="duration-header" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duração (Semanas)</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Atividade</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dependências</th>
-                        <th id="es-header" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Início Cedo (Unidade)</th>
-                        <th id="ef-header" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fim Cedo (Unidade)</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data Início (EC)</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Data Fim (EC)</th>
-                        <th id="float-header" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Folga (Unidades)</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Crítico?</th>
+                        <th class="rounded-tl-lg">ID</th>
+                        <th>Nome</th>
+                        <th>Dependências</th>
+                        <th>Tempo (dias)</th>
+                        <th class="text-center">Caminho Crítico</th>
+                        <th class="rounded-tr-lg">Ações</th>
                     </tr>
                 </thead>
-                <tbody id="activitiesTableBody" class="bg-white divide-y divide-gray-200">
-                    <tr><td colspan="10" class="px-6 py-8 text-center text-gray-400">Nenhum dado importado. Por favor, carregue um arquivo JSON.</td></tr>
+                <tbody id="activitiesList" class="bg-white divide-y divide-gray-200">
+                    <tr><td colspan="6" class="empty-activity-list">Nenhuma atividade cadastrada. Adicione uma para começar!</td></tr>
+                    <!-- Atividades serão injetadas aqui pelo JS -->
                 </tbody>
             </table>
         </div>
 
+        <!-- Seção de Exportação JSON -->
+        <div class="bg-white p-6 rounded-xl shadow-lg">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">JSON Final</h2>
+
+            <div class="flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-4 mb-4">
+                <button onclick="exportJson()" class="flex-1 px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-md hover:bg-blue-700 transition duration-150 ease-in-out flex items-center justify-center">
+                    💾 Exportar JSON (Baixar Arquivo)
+                </button>
+                <button onclick="copyJson()" class="flex-1 px-6 py-3 bg-indigo-600 text-white font-bold rounded-lg shadow-md hover:bg-indigo-700 transition duration-150 ease-in-out flex items-center justify-center">
+                    📋 Copiar JSON
+                </button>
+            </div>
+
+            <!-- Campo de Visualização do JSON -->
+            <textarea id="jsonOutput" readonly class="w-full p-4 border border-gray-300 bg-gray-50 rounded-lg text-sm text-gray-800 resize-none"></textarea>
+            <div id="messageBox" class="mt-3 p-3 bg-blue-100 text-blue-700 rounded-lg hidden"></div>
+        </div>
+
     </div>
 
-    <!-- Tooltip Element -->
-    <div id="gantt-tooltip"></div>
-
     <script>
-        // Dados iniciais vazios
-        const emptyProjectData = {
-          "project_name": "Projeto Vazio",
-          "Start_date": new Date().toISOString().split('T')[0], // Data de hoje como fallback
-          "atividades": []
+        // Objeto global que armazena os dados do projeto (JSON builder)
+        let projectData = {
+            "project_name": "",
+            "Start_date": "",
+            "atividades": []
         };
         
-        // Variável global inicializada com dados vazios
-        let currentProjectData = emptyProjectData;
-        let barData = []; // Armazena dados das barras desenhadas para a tooltip
-        let globalProcessedActivities = []; // Armazena o resultado do CPM para exportação
+        // Objeto que armazena os resultados do Caminho Crítico (Gantt)
+        let cpmResults = {
+            processedActivities: [],
+            endDate: null,
+            criticalPath: new Set()
+        };
 
-        // Variável de estado para a unidade de tempo.
-        // 5: Semana Útil (5 dias úteis por unidade de tempo)
-        // 1: Dia Útil (1 dia útil por unidade de tempo)
-        let UNIT_TYPE_DAYS = 5; 
+        const elements = {
+            projectName: document.getElementById('project_name'),
+            startDate: document.getElementById('Start_date'),
+            endDate: document.getElementById('end_date'), // Novo
+            activitiesList: document.getElementById('activitiesList'),
+            activityCount: document.getElementById('activityCount'),
+            jsonOutput: document.getElementById('jsonOutput'),
+            activityForm: document.getElementById('activityForm'),
+            messageBox: document.getElementById('messageBox'),
+            jsonFileImport: document.getElementById('jsonFileImport'),
+            canvas: document.getElementById('gantt-canvas'), // Novo
+            tooltip: document.getElementById('tooltip')      // Novo
+        };
+        
+        // --- FUNÇÕES DE LÓGICA DO CAMINHO CRÍTICO (CPM/PERT) ---
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const canvas = document.getElementById('ganttChart');
-            const ctx = canvas.getContext('2d');
-            const activitiesTableBody = document.getElementById('activitiesTableBody');
-            const jsonFileInput = document.getElementById('jsonFileInput');
-            const importStatus = document.getElementById('import-status');
-            const emptyChartMessage = document.getElementById('empty-chart-message');
-            const projectTitle = document.getElementById('project-title');
-            const tooltip = document.getElementById('gantt-tooltip');
-            const unitSwitch = document.getElementById('unitSwitch');
-            const unitLabel = document.getElementById('unit-label');
-            const exportCsvButton = document.getElementById('exportCsvButton'); 
-            
-            const startDisplay = document.getElementById('start-date-display');
-            const durationDisplay = document.getElementById('duration-display');
-            const endDisplay = document.getElementById('end-date-display');
-            
-            const durationHeader = document.getElementById('duration-header');
-            const esHeader = document.getElementById('es-header');
-            const efHeader = document.getElementById('ef-header');
-            const floatHeader = document.getElementById('float-header'); // Agora encontra o elemento
+        // Função auxiliar para converter string de data (YYYY-MM-DD) para objeto Date, inicializando ao meio-dia
+        function parseDate(dateString) {
+            if (!dateString) return null;
+            // Cria a data no fuso horário local e define a hora para 12:00:00 para evitar erros de fuso horário
+            const parts = dateString.split('-');
+            const date = new Date(parts[0], parts[1] - 1, parts[2]);
+            date.setHours(12, 0, 0, 0); 
+            return date;
+        }
 
-            // --- 1. Funções Auxiliares de Data ---
-            
-            /**
-             * Adiciona um número de dias úteis a uma data, pulando sábados e domingos.
-             */
-            function addBusinessDays(date, days) {
-                const newDate = new Date(date.getTime());
-                let addedDays = 0;
-                while (addedDays < days) {
+        // Função auxiliar para formatar objeto Date de volta para YYYY-MM-DD
+        function formatDate(date) {
+            if (!date) return '';
+            const yyyy = date.getFullYear();
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const dd = String(date.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        /**
+         * Adiciona dias úteis a uma data (ignora Sábados e Domingos).
+         * @param {Date} date - Data de início.
+         * @param {number} days - Número de dias úteis a adicionar.
+         * @returns {Date} - A data de término (o último dia de trabalho).
+         */
+        function addBusinessDays(date, days) {
+            let newDate = new Date(date.getTime());
+            let addedDays = 0;
+
+            // Se a duração for 1 dia, retorna a data de início (se for dia útil)
+            if (days <= 0) {
+                // Se a data de início for Sáb ou Dom, pula para a próxima Segunda.
+                while (newDate.getDay() === 0 || newDate.getDay() === 6) {
                     newDate.setDate(newDate.getDate() + 1);
-                    const dayOfWeek = newDate.getDay(); 
-                    if (dayOfWeek !== 0 && dayOfWeek !== 6) { // 0=Domingo, 6=Sábado
-                        addedDays++;
-                    }
                 }
                 return newDate;
             }
-
-            /**
-             * Converte um número de unidade (Início Cedo - ES) para a data real do calendário.
-             * Esta data representa o PRIMEIRO dia útil da unidade de tempo (o dia em que a atividade começa).
-             */
-            function unitToCalendarStartDate(unitNumber, projectStartDate) {
-                if (unitNumber <= 0 || !projectStartDate || isNaN(projectStartDate)) return 'N/A';
-                
-                // Calcula o número total de dias úteis a adicionar para chegar ao INÍCIO da unidade.
-                // Ex: ES=1 (unidade 1), daysToAdd = (1-1)*UNIT_TYPE_DAYS = 0. Retorna a data de início do projeto.
-                const businessDays = (unitNumber - 1) * UNIT_TYPE_DAYS; 
-                
-                const date = addBusinessDays(projectStartDate, businessDays);
-                
-                const day = String(date.getDate()).padStart(2, '0');
-                const month = String(date.getMonth() + 1).padStart(2, '0');
-                const year = date.getFullYear();
-                return `${day}/${month}/${year}`;
+            
+            // Ajusta a data de início para ser dia útil, se necessário.
+            while (newDate.getDay() === 0 || newDate.getDay() === 6) {
+                newDate.setDate(newDate.getDate() + 1);
             }
             
-            /**
-             * Converte um número de unidade (Fim Cedo - EF) para a data real do calendário.
-             * Esta data representa o ÚLTIMO dia útil da unidade de tempo (o dia em que a atividade termina).
-             */
-            function unitToCalendarEndDate(unitNumber, projectStartDate) {
-                if (unitNumber <= 0 || !projectStartDate || isNaN(projectStartDate)) return 'N/A';
-                
-                // Calcula o número total de dias úteis a adicionar para chegar ao FIM da unidade.
-                // Ex: EF=1 (1 unidade). Dias a adicionar = (1 * UNIT_TYPE_DAYS) - 1. 
-                // Se UNIT_TYPE_DAYS=5, adiciona 4 dias úteis à data de início do projeto.
-                const businessDaysToAdd = (unitNumber * UNIT_TYPE_DAYS) - 1; 
-                
-                if (businessDaysToAdd < 0) return unitToCalendarStartDate(unitNumber, projectStartDate); 
-
-                const date = addBusinessDays(projectStartDate, businessDaysToAdd);
-                
-                const day = String(date.getDate()).padStart(2, '0');
-                const month = String(date.getMonth() + 1).padStart(2, '0');
-                const year = date.getFullYear();
-                return `${day}/${month}/${year}`;
+            // Se days > 0, o primeiro dia útil já está incluído no total, 
+            // então contamos o dia de início como o primeiro dia de trabalho (addedDays = 1)
+            addedDays = 1;
+            
+            // Loop para contar os dias restantes de trabalho
+            while (addedDays < days) {
+                newDate.setDate(newDate.getDate() + 1);
+                const dayOfWeek = newDate.getDay();
+                // 0 = Domingo, 6 = Sábado
+                if (dayOfWeek !== 0 && dayOfWeek !== 6) { 
+                    addedDays++;
+                }
             }
+            return newDate;
+        }
+        
+        /**
+         * Calcula a data de Início Tarde (LS) a partir da data de Fim Tarde (LF) e duração.
+         * LF é o último dia de trabalho. LS é o primeiro dia de trabalho.
+         * @param {Date} date - Data de Fim Tarde (LF).
+         * @param {number} days - Número de dias úteis de duração.
+         * @returns {Date} - A data de Início Tarde (LS).
+         */
+        function subtractBusinessDays(date, days) {
+            if (days <= 0) return new Date(date.getTime());
 
-
-            // --- 2. Lógica do Caminho Crítico (CPM) ---
-
-            /**
-             * Função principal para calcular as datas (ES/EF, LS/LF e Folga).
-             * O cálculo usa as unidades de tempo (execution_time) como estão no JSON.
-             */
-            function calculateCPM(projectData) {
-                const activities = projectData.atividades;
-                const activityMap = new Map();
+            let LS = new Date(date.getTime());
+            let daysRemaining = days;
+            
+            // Ajusta a data de fim para ser dia útil, se necessário.
+            while (LS.getDay() === 0 || LS.getDay() === 6) {
+                LS.setDate(LS.getDate() - 1); // Volta para o dia útil anterior
+            }
+            
+            // O LF já é um dia de trabalho, então contamos ele como o primeiro dia útil regressivo.
+            daysRemaining = days - 1;
+            
+            // Loop para voltar no tempo o número restante de dias úteis
+            while (daysRemaining > 0) {
+                 LS.setDate(LS.getDate() - 1); // Volta um dia
+                 const dayOfWeek = LS.getDay();
+                 // Se for dia útil, conta como um dia de trabalho
+                 if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                     daysRemaining--;
+                 }
+            }
+            
+            return LS;
+        }
+        
+        // Função para calcular o Caminho Crítico (CPM)
+        function calculateCPM(activities, startDateString) {
+            if (!startDateString || activities.length === 0) {
+                return { processedActivities: [], endDate: null, criticalPath: new Set() };
+            }
+            
+            const initialStartDate = parseDate(startDateString);
+            if (!initialStartDate) {
+                 return { processedActivities: [], endDate: null, criticalPath: new Set() };
+            }
+            
+            // Mapeia atividades por ID para acesso rápido
+            const activityMap = new Map(activities.map(a => [a.id, a]));
+            
+            // Estrutura para armazenar resultados
+            const results = new Map();
+            
+            // 1. FORWARD PASS (Early Start - ES, Early Finish - EF)
+            for (const activity of activities) {
+                const id = activity.id;
+                let ES = new Date(initialStartDate.getTime()); // Early Start inicia na data do projeto
                 
-                activities.forEach(activity => {
-                    activityMap.set(activity.id, {
-                        ...activity,
-                        earlyStartUnit: 0, 
-                        earlyFinishUnit: 0, 
-                        latestStartUnit: Infinity, 
-                        latestFinishUnit: Infinity,
-                        float: 0,
-                        isCritical: false,
-                        successors: []
-                    });
-                });
-
-                let processedActivities = Array.from(activityMap.values());
-                let totalMaxUnits = 0; 
-
-                // 2a. Primeira Passagem (Forward Pass - ES/EF)
-                let changed = true;
-                while (changed) {
-                    changed = false;
-                    processedActivities.forEach(activity => {
-                        let earliestStart = 1; 
-                        
-                        activity.depends.forEach(depId => {
-                            const dependency = activityMap.get(depId);
-                            if (dependency && dependency.earlyFinishUnit > earliestStart - 1) {
-                                earliestStart = dependency.earlyFinishUnit + 1;
-                                
-                                if (dependency.successors.indexOf(activity.id) === -1) {
-                                    dependency.successors.push(activity.id);
-                                }
+                // Se houver dependências, o ES é o dia útil seguinte ao máximo EF das dependências
+                if (activity.depends && activity.depends.length > 0) {
+                    let maxEF = initialStartDate; 
+                    let validDependencyFound = false;
+                    
+                    for (const depId of activity.depends) {
+                        const dependencyResult = results.get(depId);
+                        if (dependencyResult) {
+                            validDependencyFound = true;
+                            // Encontra a data mais tardia de término entre todas as dependências
+                            if (dependencyResult.EF.getTime() > maxEF.getTime()) {
+                                maxEF = dependencyResult.EF;
                             }
-                        });
-
-                        if (earliestStart !== activity.earlyStartUnit || activity.earlyFinishUnit === 0) {
-                            activity.earlyStartUnit = earliestStart;
-                            activity.earlyFinishUnit = earliestStart + activity.execution_time - 1;
-                            changed = true;
                         }
-                        
-                        totalMaxUnits = Math.max(totalMaxUnits, activity.earlyFinishUnit);
-                    });
+                    }
+                    if (validDependencyFound) {
+                       // O ES da atividade é o dia útil seguinte ao último EF da dependência
+                       let nextDay = new Date(maxEF.getTime());
+                       nextDay.setDate(nextDay.getDate() + 1);
+                       while (nextDay.getDay() === 0 || nextDay.getDay() === 6) { // Pula fins de semana
+                           nextDay.setDate(nextDay.getDate() + 1);
+                       }
+                       ES = nextDay;
+                    }
+                } else {
+                    // Se não tiver dependência, garante que o ES inicie num dia útil.
+                    while (ES.getDay() === 0 || ES.getDay() === 6) {
+                         ES.setDate(ES.getDate() + 1);
+                    }
                 }
                 
-                // Ordena as atividades por Início Cedo para garantir que o loop inverso funcione corretamente
-                processedActivities.sort((a, b) => a.earlyStartUnit - b.earlyStartUnit);
-
-                // 2b. Segunda Passagem (Backward Pass - LS/LF e Crítico)
+                // EF = ES + execution_time (dias úteis) - 1 dia (o EF é o último dia de trabalho)
+                const EF = addBusinessDays(ES, activity.execution_time); 
                 
-                // 1. Inicializa LF/LS de todas as atividades com a duração máxima do projeto.
-                processedActivities.forEach(activity => {
-                    // Inicializa LF de todas as atividades com o EF Máximo do projeto.
-                    activity.latestFinishUnit = totalMaxUnits;
-                    // Calcula um LS inicial. Para atividades finais (sem sucessores), este é o valor correto.
-                    activity.latestStartUnit = activity.latestFinishUnit - activity.execution_time + 1; 
+                results.set(id, {
+                    ...activity,
+                    ES: ES,
+                    EF: EF,
                 });
+            }
+            
+            // Encontra a data de término do projeto (máximo EF)
+            let projectEndDate = null;
+            for (const result of results.values()) {
+                if (!projectEndDate || result.EF.getTime() > projectEndDate.getTime()) {
+                    projectEndDate = result.EF;
+                }
+            }
+            
+            if (!projectEndDate) {
+                return { processedActivities: Array.from(results.values()), endDate: null, criticalPath: new Set() };
+            }
 
-                // 2. Itera para trás (reverse order of ES) para calcular o caminho correto
-                for (let i = processedActivities.length - 1; i >= 0; i--) {
-                    const activity = processedActivities[i];
+            // 2. BACKWARD PASS (Late Finish - LF, Late Start - LS, Slack)
+            const criticalPath = new Set();
+            
+            // Reordena para processar de trás para frente
+            const reversedActivities = activities.slice().reverse(); 
 
-                    // Se não for uma atividade final, calcula o LF
-                    if (activity.successors.length > 0) {
-                        let minSuccessorLS = Infinity;
-                        
-                        activity.successors.forEach(succId => {
-                            const successor = activityMap.get(succId);
-                            // CORREÇÃO CRÍTICA DO CPM: Deve-se usar o Latest Start (LS) do sucessor (que já foi calculado)
-                            if (successor.latestStartUnit < minSuccessorLS) {
-                                minSuccessorLS = successor.latestStartUnit;
-                            }
-                        });
-                        
-                        // LF_i = min(LS_j) - 1
-                        activity.latestFinishUnit = minSuccessorLS - 1;
+            for (const activity of reversedActivities) {
+                const id = activity.id;
+                const result = results.get(id);
+                
+                // Encontra sucessores (atividades que dependem da atividade atual)
+                const successors = activities.filter(a => a.depends && a.depends.includes(id));
+
+                let LF; // Late Finish
+                
+                // Se não tiver sucessores, o LF é a data de término do projeto
+                if (successors.length === 0) {
+                    LF = new Date(projectEndDate.getTime());
+                } else {
+                    // O LF é o dia útil ANTERIOR ao MÍNIMO LS de todos os sucessores
+                    let minLS = projectEndDate;
+                    for (const successor of successors) {
+                        const successorResult = results.get(successor.id);
+                        if (successorResult && successorResult.LS.getTime() < minLS.getTime()) {
+                            minLS = successorResult.LS;
+                        }
                     }
                     
-                    // Atualiza LS_i e float
-                    activity.latestStartUnit = activity.latestFinishUnit - activity.execution_time + 1;
-                    activity.float = activity.latestStartUnit - activity.earlyStartUnit;
-                    activity.isCritical = activity.float === 0;
+                    // LF é o dia útil anterior ao minLS (o último dia em que pode terminar)
+                    let previousDay = new Date(minLS.getTime());
+                    previousDay.setDate(previousDay.getDate() - 1);
+                    while (previousDay.getDay() === 0 || previousDay.getDay() === 6) { // Pula fins de semana
+                        previousDay.setDate(previousDay.getDate() - 1);
+                    }
+                    LF = previousDay;
                 }
                 
-                return {
-                    activities: processedActivities,
-                    totalMaxUnits: totalMaxUnits
-                };
+                // LS = LF - (execution_time) dias úteis.
+                const LS = subtractBusinessDays(LF, activity.execution_time); 
+                
+                // Folga (Slack) em dias corridos
+                const slackTime = (LF.getTime() - result.EF.getTime()) / (1000 * 60 * 60 * 24); 
+                
+                // Identifica a atividade crítica: folga zero (ou muito próxima de zero)
+                if (Math.round(slackTime) <= 0) {
+                    criticalPath.add(result.id);
+                }
+                
+                // Adiciona resultados ao objeto
+                result.LF = LF;
+                result.LS = LS;
+                result.slack = Math.round(slackTime); // Arredonda a folga para dias corridos
+                
+                results.set(id, result);
+            }
+            
+            // Reseta a ordem para a original
+            const finalResults = Array.from(results.values()).sort((a, b) => parseInt(a.id) - parseInt(b.id));
+
+            return { 
+                processedActivities: finalResults, 
+                endDate: projectEndDate, 
+                criticalPath: criticalPath 
+            };
+        }
+
+        // --- FUNÇÕES DE LÓGICA DO GRÁFICO DE GANTT (CANVAS) ---
+
+        // Armazena as posições das barras desenhadas para o tooltip
+        let barPositions = [];
+        
+        // Função principal de desenho do Gráfico de Gantt
+        function drawGanttChart() {
+            // Recalcula o CPM antes de desenhar
+            cpmResults = calculateCPM(projectData.atividades, projectData.Start_date);
+            
+            const { processedActivities, endDate, criticalPath } = cpmResults;
+
+            const canvas = elements.canvas;
+            const ctx = canvas.getContext('2d');
+            
+            // Garante que o canvas se ajuste ao container
+            const container = document.getElementById('gantt-chart-container');
+            const width = container.clientWidth;
+            // Altura mínima para 10 itens + margem
+            const rowHeight = 40;
+            const headerHeight = 50;
+            const height = headerHeight + Math.max(300, processedActivities.length * rowHeight);
+            
+            canvas.width = width;
+            canvas.height = height;
+
+            // Limpa o canvas
+            ctx.clearRect(0, 0, width, height);
+
+            if (processedActivities.length === 0 || !endDate || !projectData.Start_date) {
+                // Mensagem de "Sem atividades"
+                ctx.fillStyle = '#6b7280'; // Gray 500
+                ctx.font = '16px Inter';
+                ctx.textAlign = 'center';
+                ctx.fillText('Nenhuma atividade ou data de início definida para o Gantt.', width / 2, height / 2);
+                elements.endDate.value = 'N/A';
+                return;
             }
 
-            // --- 3. Desenho do Gráfico de Gantt ---
+            const startDate = parseDate(projectData.Start_date);
+            // Calcula o total de dias corridos entre o início do projeto e o fim da última atividade
+            const totalDays = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+            
+            // --- Definições de Layout ---
+            const leftMargin = 150; // Espaço para rótulos de atividades
+            const rightMargin = 20;
+            const chartWidth = width - leftMargin - rightMargin;
+            const barMargin = 5;
+            const barHeight = rowHeight - 2 * barMargin;
+            
+            // Escalagem (pixels por dia)
+            const scaleFactor = chartWidth / (totalDays + 5); // Adiciona 5 dias extras para margem de visualização
+            
+            // Limpa as posições das barras
+            barPositions = [];
 
-            /**
-             * Função para desenhar o Gráfico de Gantt no Canvas.
-             */
-            function drawGanttChart(processedData, projectStartDate) {
-                const activities = processedData.activities;
-                const maxFinishUnit = processedData.totalMaxUnits;
+            // --- Desenho do Eixo X (Cabeçalho de Datas) ---
+            ctx.fillStyle = '#4b5563'; // Gray 600
+            ctx.font = '12px Inter';
+            ctx.textAlign = 'center';
+
+            // Desenha a linha horizontal do cabeçalho
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(leftMargin, headerHeight);
+            ctx.lineTo(width, headerHeight);
+            ctx.stroke();
+
+            // Desenha marcadores de dias/semanas
+            let currentDate = new Date(startDate.getTime());
+            let dayCounter = 0;
+            const dateLabels = [];
+            
+            // Coleta os rótulos de datas (apenas dias úteis ou a cada 5 dias)
+            while (dayCounter <= totalDays + 5) {
+                const dayOfWeek = currentDate.getDay(); // 0=Dom, 6=Sáb
                 
-                // Limpa os dados das barras antes de redesenhar
-                barData = [];
-                
-                const unitName = UNIT_TYPE_DAYS === 5 ? 'Semana' : 'Dia';
-
-                // Se não houver atividades, limpa o canvas e mostra a mensagem
-                if (activities.length === 0) {
-                    canvas.classList.add('hidden');
-                    emptyChartMessage.classList.remove('hidden');
-                    return;
-                }
-                
-                canvas.classList.remove('hidden');
-                emptyChartMessage.classList.add('hidden');
-
-                const PADDING = 20;
-                const ACTIVITY_HEIGHT = 16; 
-                const ROW_HEIGHT = 40;
-                const AXIS_HEIGHT = 50;
-                const LABEL_WIDTH = 250; 
-                const AXIS_STEP = UNIT_TYPE_DAYS === 5 ? 5 : 10; // Eixo mais espaçado para dias (exibe de 10 em 10 dias)
-
-                const chartHeight = activities.length * ROW_HEIGHT + AXIS_HEIGHT + PADDING * 2;
-                canvas.height = chartHeight;
-                
-                const containerWidth = canvas.parentElement.clientWidth;
-                canvas.width = containerWidth;
-                const chartWidth = canvas.width - PADDING * 2 - LABEL_WIDTH;
-
-                const maxUnit = Math.max(AXIS_STEP, Math.ceil(maxFinishUnit / AXIS_STEP) * AXIS_STEP); 
-                const unitWidth = chartWidth / maxUnit;
-                const chartAreaX = PADDING + LABEL_WIDTH; 
-
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.font = '12px Inter, sans-serif';
-
-                // --- 1. Desenhar o Eixo X e Linhas de Grade ---
-                const xAxisY = chartHeight - PADDING - AXIS_HEIGHT + 10;
-                
-                ctx.strokeStyle = '#a1a1aa'; 
-                ctx.lineWidth = 1;
+                // Posição x no gráfico
+                const x = leftMargin + dayCounter * scaleFactor;
+                    
+                // Desenha linha de grade (Cinza claro)
+                ctx.strokeStyle = '#f3f4f6'; 
                 ctx.beginPath();
-                ctx.moveTo(chartAreaX, xAxisY);
-                ctx.lineTo(chartAreaX + chartWidth, xAxisY);
+                ctx.moveTo(x, headerHeight);
+                ctx.lineTo(x, height);
                 ctx.stroke();
-
-                ctx.fillStyle = '#6b7280';
-                for (let unit = 0; unit <= maxUnit; unit += AXIS_STEP) {
-                    const x = chartAreaX + unit * unitWidth;
-                    
-                    ctx.strokeStyle = '#e5e7eb'; 
-                    ctx.beginPath();
-                    ctx.moveTo(x, xAxisY);
-                    ctx.lineTo(x, PADDING);
-                    ctx.stroke();
-
-                    ctx.strokeStyle = '#333';
-                    ctx.beginPath();
-                    ctx.moveTo(x, xAxisY - 3);
-                    ctx.lineTo(x, xAxisY + 3);
-                    ctx.stroke();
-
-                    if (unit >= 0) {
-                        ctx.textAlign = 'center';
-                        ctx.fillText(`${unitName} ${unit}`, x, xAxisY + 20);
-                        
-                        if (unit === 0) { 
-                            // A Unidade 1 inicia na data de início do projeto
-                            ctx.font = '10px Inter, sans-serif';
-                            ctx.fillText(`(${unitToCalendarStartDate(1, projectStartDate)})`, x, xAxisY + 35);
-                            ctx.font = '12px Inter, sans-serif';
-                        } else if (unit <= maxFinishUnit) { 
-                            // Exibe a data de início da Unidade
-                            ctx.font = '10px Inter, sans-serif';
-                            ctx.fillText(`(${unitToCalendarStartDate(unit, projectStartDate)})`, x, xAxisY + 35);
-                            ctx.font = '12px Inter, sans-serif';
-                        }
-                    }
-                }
                 
-                // --- 2. Desenhar as Barras e Etiquetas de Atividade ---
-                ctx.textAlign = 'left';
-                activities.sort((a, b) => a.earlyStartUnit - b.earlyStartUnit);
-                
-                activities.forEach((activity, index) => {
-                    const rowY = PADDING + index * ROW_HEIGHT;
-                    
-                    const centerLineY = rowY + ROW_HEIGHT / 2; // Centro vertical da linha
-                    const barY = centerLineY - ACTIVITY_HEIGHT / 2; // Início da barra
-                    
-                    ctx.fillStyle = activity.isCritical ? '#b91c1c' : '#1f2937';
-                    ctx.fillText(`${activity.id}. ${activity.name}`, PADDING, centerLineY + 4, LABEL_WIDTH - 10);
-
-                    ctx.strokeStyle = '#f3f4f6';
-                    ctx.beginPath();
-                    ctx.moveTo(chartAreaX, centerLineY);
-                    ctx.lineTo(canvas.width - PADDING, centerLineY);
-                    ctx.stroke();
-                    
-                    const startX = chartAreaX + (activity.earlyStartUnit - 1) * unitWidth;
-                    const barWidth = activity.execution_time * unitWidth;
-                    
-                    const barColor = activity.isCritical ? '#dc2626' : '#3b82f6'; 
-                    ctx.fillStyle = barColor; 
-                    ctx.fillRect(startX, barY, barWidth, ACTIVITY_HEIGHT);
-
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = 'bold 10px Inter, sans-serif';
-                    ctx.fillText(`${activity.execution_time}${unitName.substring(0,1).toLowerCase()}`, startX + 5, barY + ACTIVITY_HEIGHT / 2 + 3);
-                    ctx.font = '12px Inter, sans-serif'; 
-
-                    // Salva os dados da barra para a tooltip
-                    barData.push({
-                        id: activity.id,
-                        name: activity.name,
-                        x: startX,
-                        y: barY,
-                        width: barWidth,
-                        height: ACTIVITY_HEIGHT,
-                        earlyStartDate: unitToCalendarStartDate(activity.earlyStartUnit, projectStartDate),
-                        // AGORA USANDO A FUNÇÃO DE FIM DE UNIDADE
-                        earlyFinishDate: unitToCalendarEndDate(activity.earlyFinishUnit, projectStartDate), 
+                // Rótulo da data (apenas a cada 5 dias ou no início, e se for dia útil)
+                if ((dayCounter % 5 === 0 || dayCounter === 0) && dayOfWeek !== 0 && dayOfWeek !== 6) {
+                    dateLabels.push({
+                        x: x, 
+                        text: `${currentDate.getDate()}/${currentDate.getMonth() + 1}`
                     });
-                });
-            }
-
-            // --- 4. Função para recarregar o Gráfico ---
-
-            function initializeAndDraw(data) {
-                try {
-                    // 1. Atualiza a variável global
-                    currentProjectData = data;
-                    const activities = currentProjectData.atividades || [];
-                    
-                    // 2. Define a data de início UMA VEZ
-                    let projectStartDate = new Date(currentProjectData.Start_date + 'T00:00:00');
-                    const startDateValid = !isNaN(projectStartDate.getTime());
-                    
-                    // Define o nome da unidade de tempo para os textos
-                    const unitName = UNIT_TYPE_DAYS === 5 ? 'Semanas' : 'Dias Úteis';
-                    const unitAbbr = UNIT_TYPE_DAYS === 5 ? 'Semana' : 'Dia';
-
-                    // Atualiza o texto do controle de unidade
-                    unitLabel.innerHTML = `Unidade de Duração: <span class="font-bold text-indigo-700">${unitName} (${UNIT_TYPE_DAYS} dia(s)/unidade)</span>`;
-
-                    if (!startDateValid) {
-                        projectStartDate = new Date(emptyProjectData.Start_date + 'T00:00:00'); 
-                        importStatus.textContent = "A data 'Start_date' no JSON é inválida. Usando a data atual como fallback.";
-                        importStatus.className = "mt-2 text-sm text-yellow-600";
-                    } else {
-                        importStatus.textContent = activities.length > 0 ? "Dados carregados com sucesso!" : "Aguardando importação de atividades.";
-                        importStatus.className = "mt-2 text-sm " + (activities.length > 0 ? "text-green-600" : "text-gray-600");
-                    }
-                    
-                    // 3. Processa CPM (só se houver atividades)
-                    let cpmResult;
-                    if (activities.length > 0) {
-                        cpmResult = calculateCPM(currentProjectData);
-                    } else {
-                         cpmResult = { activities: [], totalMaxUnits: 0 };
-                    }
-                    
-                    const processedActivities = cpmResult.activities;
-                    globalProcessedActivities = processedActivities; // ARMAZENA GLOBALMENTE
-
-                    // Habilita/Desabilita o botão de exportação
-                    exportCsvButton.disabled = processedActivities.length === 0;
-                    
-                    // 4. Atualiza cabeçalhos da Tabela
-                    durationHeader.textContent = `Duração (${unitAbbr})`;
-                    esHeader.textContent = `Início Cedo (${unitAbbr})`;
-                    efHeader.textContent = `Fim Cedo (${unitAbbr})`;
-                    floatHeader.textContent = `Folga (${unitAbbr})`;
-                    
-                    // 5. Preencher Tabela
-                    activitiesTableBody.innerHTML = '';
-                    
-                    if (processedActivities.length === 0) {
-                         activitiesTableBody.innerHTML = `<tr><td colspan="10" class="px-6 py-8 text-center text-gray-400">Nenhum dado importado. Por favor, carregue um arquivo JSON.</td></tr>`;
-                    } else {
-                        // Ordena por Início Cedo (ES) para a tabela
-                        processedActivities.sort((a, b) => a.earlyStartUnit - b.earlyStartUnit);
-
-                        processedActivities.forEach(activity => {
-                            const row = activitiesTableBody.insertRow();
-                            row.className = activity.isCritical ? 'critical-row' : 'hover:bg-gray-100 transition-colors';
-                            
-                            // Converte unidades de tempo para datas de calendário
-                            const earlyStartDate = unitToCalendarStartDate(activity.earlyStartUnit, projectStartDate);
-                            // USANDO NOVA FUNÇÃO PARA FIM DE UNIDADE
-                            const earlyFinishDate = unitToCalendarEndDate(activity.earlyFinishUnit, projectStartDate);
-                            
-                            // Formata as dependências para exibição na tabela (separadas por vírgula)
-                            const dependsString = activity.depends.join(', ') || '-';
-
-
-                            row.innerHTML = `
-                                <td class="px-3 py-4 whitespace-nowrap text-sm font-bold text-gray-900">${activity.id}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${activity.execution_time}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${activity.name}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${dependsString}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${activity.earlyStartUnit}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${activity.earlyFinishUnit}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${earlyStartDate}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${earlyFinishDate}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm ${activity.float === 0 ? 'font-bold text-red-600' : 'text-green-600'}">${activity.float}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold">${activity.isCritical ? 'Sim' : 'Não'}</td>
-                            `;
-                        });
-                    }
-
-                    // 6. Desenhar Gráfico - Passa a data de início
-                    drawGanttChart(cpmResult, projectStartDate);
-
-                    // 7. Atualiza o Resumo
-                    const totalDuration = cpmResult.totalMaxUnits;
-                    const projectName = currentProjectData.project_name || 'Projeto Sem Título';
-                    
-                    projectTitle.textContent = `Gráfico de Gantt: ${projectName}`;
-                    startDisplay.textContent = unitToCalendarStartDate(1, projectStartDate);
-                    // Duração total é o Fim Cedo máximo do projeto.
-                    endDisplay.textContent = totalDuration > 0 ? unitToCalendarEndDate(totalDuration, projectStartDate) : 'N/A';
-                    durationDisplay.textContent = `${totalDuration} ${unitName.toLowerCase()}`;
-                    
-                } catch (e) {
-                    console.error("Erro ao carregar ou processar os dados do projeto:", e);
-                    projectTitle.textContent = "Erro de Processamento";
-                    importStatus.textContent = `Erro: Não foi possível processar o JSON. Verifique o formato. Detalhe: ${e.message}`;
-                    importStatus.className = "mt-2 text-sm text-red-600";
-                    activitiesTableBody.innerHTML = `<tr><td colspan="10" class="px-6 py-4 text-center text-red-500">Falha ao carregar as atividades.</td></tr>`;
-                    canvas.classList.add('hidden');
-                    emptyChartMessage.classList.remove('hidden');
-                    exportCsvButton.disabled = true;
-                    
-                    // Resetar informações do sumário em caso de erro
-                    startDisplay.textContent = 'ERRO';
-                    durationDisplay.textContent = 'ERRO';
-                    endDisplay.textContent = 'ERRO';
                 }
-            }
-
-            // --- 5. Lógica de Exportação CSV (AGORA COM PONTO E VÍRGULA E DEPENDÊNCIAS JUNTAS) ---
-            function exportTableToCSV() {
-                if (globalProcessedActivities.length === 0) return;
-
-                const unitAbbr = UNIT_TYPE_DAYS === 5 ? 'Semana' : 'Dia';
-                const projectStartDate = new Date(currentProjectData.Start_date + 'T00:00:00');
-
-                // O separador de campo é o ponto e vírgula (;)
-                const separator = ';'; 
-
-                // 1. Definir Cabeçalhos CSV
-                const headers = [
-                    "ID",
-                    "Atividade",
-                    `Duracao (${unitAbbr})`,
-                    "Dependencias",
-                    `Inicio Cedo (${unitAbbr})`,
-                    `Fim Cedo (${unitAbbr})`,
-                    "Data Inicio (EC)",
-                    "Data Fim (EC)",
-                    `Folga (${unitAbbr})`,
-                    "Caminho Critico"
-                ].join(separator);
-
-                // 2. Definir Linhas CSV
-                const rows = globalProcessedActivities.map(activity => {
-                    // Usando as funções corretas para Start e End Date
-                    const earlyStartDate = unitToCalendarStartDate(activity.earlyStartUnit, projectStartDate);
-                    const earlyFinishDate = unitToCalendarEndDate(activity.earlyFinishUnit, projectStartDate);
-                    
-                    // Junta as dependências em uma única string, usando ", " como separador.
-                    const dependsString = activity.depends.join(', ') || '-'; 
-                    
-                    return [
-                        activity.id,
-                        `"${activity.name.replace(/"/g, '""')}"`, // Protege strings com aspas duplas
-                        activity.execution_time,
-                        `"${dependsString}"`, // Envolve a string de dependências em aspas para proteger as vírgulas internas
-                        activity.earlyStartUnit,
-                        activity.earlyFinishUnit,
-                        earlyStartDate,
-                        earlyFinishDate,
-                        activity.float,
-                        activity.isCritical ? 'Sim' : 'Não'
-                    ].join(separator);
-                });
-
-                // 3. Montar o conteúdo completo
-                const csvContent = [headers, ...rows].join('\n');
-
-                // 4. Criar e Baixar o Arquivo
-                const projectName = currentProjectData.project_name || 'Projeto';
-                const fileName = `${projectName.replace(/[^a-z0-9]/gi, '_')}_detalhes_cpm.csv`;
                 
-                // Adiciona o BOM (\uFEFF) para garantir que caracteres acentuados sejam lidos corretamente
-                // e define o tipo como 'text/csv;charset=utf-8;'
-                const blob = new Blob(["\uFEFF", csvContent], { type: 'text/csv;charset=utf-8;' }); 
-                const link = document.createElement("a");
-                
-                if (link.download !== undefined) { 
-                    const url = URL.createObjectURL(blob);
-                    link.setAttribute("href", url);
-                    link.setAttribute("download", fileName);
-                    link.style.visibility = 'hidden';
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
+                // Desenha a faixa de fim de semana mais escura
+                if (dayOfWeek === 0 || dayOfWeek === 6) {
+                    // Largura do dia em pixels
+                    const dayWidth = scaleFactor; 
+                    ctx.fillStyle = '#f9fafb'; // Light Gray BG for weekend
+                    ctx.fillRect(x, headerHeight, dayWidth, height - headerHeight);
                 }
+
+                // Avança para o próximo dia
+                currentDate.setDate(currentDate.getDate() + 1);
+                dayCounter++;
             }
-
-            // --- 6. Lógica de Importação de Arquivo JSON ---
-
-            jsonFileInput.addEventListener('change', (event) => {
-                const file = event.target.files[0];
-                if (!file) {
-                    initializeAndDraw(currentProjectData);
-                    return;
-                }
-
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const importedData = JSON.parse(e.target.result);
-                        if (!importedData.atividades || !Array.isArray(importedData.atividades)) {
-                            throw new Error("O JSON precisa conter a chave 'atividades' como um array.");
-                        }
-                        
-                        initializeAndDraw(importedData);
-                        
-                    } catch (error) {
-                        console.error("Erro ao decodificar JSON:", error);
-                        importStatus.textContent = `Erro ao carregar arquivo: ${error.message}`;
-                        importStatus.className = "mt-2 text-sm text-red-600";
-                        exportCsvButton.disabled = true;
-                    }
-                };
-                reader.onerror = () => {
-                    importStatus.textContent = "Erro ao ler o arquivo.";
-                    importStatus.className = "mt-2 text-sm text-red-600";
-                };
-                reader.readAsText(file);
-            });
             
-            // --- 7. Manipuladores de Eventos do Checkbox e Exportação ---
-            
-            unitSwitch.addEventListener('change', () => {
-                // Se marcado, usa 5 dias úteis por unidade (Semanas). 
-                // Se desmarcado, usa 1 dia útil por unidade (Dias Úteis).
-                UNIT_TYPE_DAYS = unitSwitch.checked ? 5 : 1; 
-                initializeAndDraw(currentProjectData); // Recalcula e redesenha
+            // Desenha os rótulos de data
+            ctx.fillStyle = '#4b5563';
+            ctx.font = '12px Inter';
+            dateLabels.forEach(label => {
+                 ctx.fillText(label.text, label.x, headerHeight - 15);
             });
 
-            // Listener para o botão de exportação
-            exportCsvButton.addEventListener('click', exportTableToCSV);
 
-
-            // --- 8. Manipuladores de Eventos do Mouse (Tooltip) ---
+            // --- Desenho das Barras de Atividade ---
+            ctx.textAlign = 'left';
             
-            canvas.addEventListener('mousemove', (event) => {
+            processedActivities.forEach((activity, index) => {
+                const y = headerHeight + index * rowHeight;
+                
+                // 1. Rótulo da Atividade (Eixo Y)
+                ctx.fillStyle = '#1f2937'; // Cinza escuro
+                ctx.font = '12px Inter';
+                // Adiciona um ícone vermelho se for crítico
+                const labelText = (criticalPath.has(activity.id) ? '❗ ' : '') + `${activity.id}: ${activity.name}`;
+                ctx.fillText(labelText, 10, y + rowHeight / 2 + 4); 
+
+                // 2. Cálculo da Posição da Barra
+                // Offset em dias corridos desde o início do projeto
+                const startDayOffset = Math.ceil((activity.ES.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+                const endDayOffset = Math.ceil((activity.EF.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+                
+                const barX = leftMargin + startDayOffset * scaleFactor;
+                const barWidth = (endDayOffset - startDayOffset + 1) * scaleFactor; // +1 para incluir o dia final
+
+                // 3. Desenho da Barra
+                // Cor: Vermelho para o caminho crítico, Azul para o resto
+                const barColor = criticalPath.has(activity.id) ? '#ef4444' : '#3b82f6'; 
+                ctx.fillStyle = barColor;
+                ctx.fillRect(barX, y + barMargin, barWidth, barHeight);
+                
+                // 4. Texto da Duração (dentro da barra)
+                if (barWidth > 30) { // Desenha o texto apenas se houver espaço suficiente
+                    ctx.fillStyle = 'white';
+                    ctx.font = '10px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`${activity.execution_time} dias`, barX + barWidth / 2, y + rowHeight / 2 + 3);
+                    ctx.textAlign = 'left';
+                }
+
+                // 5. Armazena a posição para o Tooltip
+                barPositions.push({
+                    id: activity.id,
+                    x: barX,
+                    y: y + barMargin,
+                    width: barWidth,
+                    height: barHeight,
+                    data: activity
+                });
+            });
+            
+            // 6. Atualiza a Data de Término no HTML
+            elements.endDate.value = endDate ? formatDate(endDate) : 'N/A';
+        }
+        
+        // --- FUNÇÕES DE INTERAÇÃO DO GANTT ---
+        
+        // Função que detecta se o mouse está sobre uma barra
+        function getBarAt(x, y) {
+            for (const bar of barPositions) {
+                if (x >= bar.x && x <= bar.x + bar.width && y >= bar.y && y <= bar.y + bar.height) {
+                    return bar;
+                }
+            }
+            return null;
+        }
+
+        // Configura os listeners do mouse para o tooltip
+        function setupGanttListeners() {
+            const canvas = elements.canvas;
+            const tooltip = elements.tooltip;
+            
+            const handleMouseMove = (event) => {
                 const rect = canvas.getBoundingClientRect();
-                const x = event.clientX - rect.left;
-                const y = event.clientY - rect.top;
-                
-                let foundBar = null;
-                
-                // Itera sobre os dados das barras para verificar a colisão
-                for (const bar of barData) {
-                    if (x >= bar.x && x <= bar.x + bar.width &&
-                        y >= bar.y && y <= bar.y + bar.height) {
-                        
-                        foundBar = bar;
-                        break;
-                    }
-                }
-                
-                if (foundBar) {
-                    // Conteúdo HTML da tooltip
+                // Usa clientX/Y para obter a posição correta no viewport
+                const mouseX = event.clientX - rect.left;
+                const mouseY = event.clientY - rect.top;
+
+                const bar = getBarAt(mouseX, mouseY);
+
+                if (bar) {
+                    const activity = bar.data;
+                    const isCritical = cpmResults.criticalPath.has(activity.id);
+
+                    // Conteúdo do Tooltip
                     tooltip.innerHTML = `
-                        <p class="font-bold">${foundBar.name}</p>
-                        <p>Início: ${foundBar.earlyStartDate}</p>
-                        <p>Fim: ${foundBar.earlyFinishDate}</p>
+                        <p class="font-bold text-sm">${activity.name}</p>
+                        <p class="text-xs">ID: ${activity.id} | Duração: ${activity.execution_time} dias úteis</p>
+                        <p class="text-xs">Início Cedo (ES): ${formatDate(activity.ES)} | Fim Cedo (EF): ${formatDate(activity.EF)}</p>
+                        <p class="text-xs">Início Tarde (LS): ${formatDate(activity.LS)} | Fim Tarde (LF): ${formatDate(activity.LF)}</p>
+                        ${isCritical ? '<p class="text-xs text-red-400 font-bold">CRÍTICO: Folga 0</p>' : `<p class="text-xs">Folga: ${activity.slack} dias corridos</p>`}
                     `;
                     
-                    // Posiciona a tooltip
-                    const rectCanvas = canvas.getBoundingClientRect();
-                    
-                    // Define a posição inicial com um pequeno offset
-                    let tooltipX = event.clientX + 10;
-                    let tooltipY = event.clientY + 10;
-                    
+                    // Posição do Tooltip (usa a posição do mouse no viewport)
+                    const tooltipX = event.clientX + 10;
+                    const tooltipY = event.clientY + 10;
+
                     tooltip.style.left = `${tooltipX}px`;
                     tooltip.style.top = `${tooltipY}px`;
                     tooltip.classList.add('visible');
@@ -776,11 +709,9 @@
                     // Ajuste para evitar que a tooltip saia da tela à direita/baixo
                     const tooltipRect = tooltip.getBoundingClientRect();
                     
-                    // Se estiver saindo pela direita, reposiciona à esquerda do cursor
                     if (tooltipX + tooltipRect.width > window.innerWidth) {
                         tooltip.style.left = `${event.clientX - tooltipRect.width - 10}px`;
                     }
-                    // Se estiver saindo por baixo, reposiciona acima do cursor
                     if (tooltipY + tooltipRect.height > window.innerHeight) {
                         tooltip.style.top = `${event.clientY - tooltipRect.height - 10}px`;
                     }
@@ -788,19 +719,296 @@
                 } else {
                     tooltip.classList.remove('visible');
                 }
-            });
+            };
             
-            canvas.addEventListener('mouseout', () => {
+            const handleMouseOut = () => {
                 tooltip.classList.remove('visible');
+            };
+            
+            // Adiciona os listeners
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseout', handleMouseOut);
+            
+            // Adiciona o listener de redimensionamento uma única vez
+            // Esta flag garante que o listener 'resize' só será adicionado uma vez.
+            if (!window.ganttResizeListener) {
+                window.addEventListener('resize', drawGanttChart);
+                window.ganttResizeListener = true;
+            }
+        }
+        
+        // --- FUNÇÕES DE LÓGICA DO JSON BUILDER ---
+
+        // Função para mostrar uma mensagem de feedback
+        function showMessage(text, isError = false) {
+            elements.messageBox.textContent = text;
+            elements.messageBox.className = `mt-3 p-3 rounded-lg block ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+            setTimeout(() => {
+                elements.messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Função para atualizar as informações do projeto
+        function updateProjectInfo() {
+            projectData.project_name = elements.projectName.value;
+            projectData.Start_date = elements.startDate.value;
+            renderActivities(); // Chama renderActivities que, por sua vez, chama updateJsonOutput e drawGanttChart
+        }
+
+        // Função para importar dados de um arquivo JSON
+        function importJsonFile(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            if (file.type !== "application/json") {
+                showMessage("Por favor, selecione um arquivo JSON válido.", true);
+                return;
+            }
+
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+
+                    // Validação de estrutura mínima
+                    if (!importedData.project_name || importedData.atividades === undefined) {
+                        showMessage("Estrutura do arquivo JSON inválida. Faltam campos essenciais (project_name ou atividades).", true);
+                        return;
+                    }
+
+                    // Carrega os dados
+                    projectData = importedData;
+
+                    // Atualiza a interface
+                    elements.projectName.value = projectData.project_name || '';
+                    elements.startDate.value = projectData.Start_date || '';
+                    
+                    // Re-inicializa para atualizar o contador, lista e sugerir próximo ID
+                    initialize(); 
+                    
+                    // Limpa a seleção de arquivo após a importação
+                    elements.jsonFileImport.value = '';
+
+                    showMessage("Projeto importado com sucesso!");
+                    
+                } catch (error) {
+                    console.error("Erro ao parsear JSON:", error);
+                    showMessage("Erro ao ler o arquivo: Certifique-se de que é um JSON válido.", true);
+                }
+            };
+
+            reader.onerror = () => {
+                showMessage("Erro ao ler o arquivo.", true);
+            };
+
+            reader.readAsText(file);
+        }
+
+        // Função para renderizar a lista de atividades na interface
+        function renderActivities() {
+            elements.activitiesList.innerHTML = '';
+            elements.activityCount.textContent = projectData.atividades.length;
+            
+            // Sempre recalcula o Gantt para obter os resultados de CPM antes de renderizar a tabela
+            drawGanttChart();
+
+            if (projectData.atividades.length === 0) {
+                 elements.activitiesList.innerHTML = '<tr><td colspan="6" class="empty-activity-list">Nenhuma atividade cadastrada. Adicione uma para começar!</td></tr>';
+            }
+
+            // Usa os resultados do CPM (cpmResults.processedActivities) para renderizar
+            cpmResults.processedActivities.forEach(activity => {
+                const isCritical = cpmResults.criticalPath.has(activity.id);
+                
+                const dependsDisplay = activity.depends.length > 0
+                    ? activity.depends.join(', ')
+                    : 'Nenhuma';
+
+                const row = document.createElement('tr');
+                // Adiciona a classe 'critical-row' se estiver no caminho crítico
+                row.className = `transition duration-100 ease-in-out ${isCritical ? 'critical-row' : ''}`;
+                row.innerHTML = `
+                    <td class="font-mono text-sm text-gray-600">${activity.id}</td>
+                    <td class="font-medium text-gray-900">${activity.name}</td>
+                    <td class="text-sm text-gray-600">${dependsDisplay}</td>
+                    <td class="text-sm text-gray-600">${activity.execution_time}</td>
+                    <td class="text-center font-bold text-sm ${isCritical ? 'text-red-600' : 'text-gray-500'}">
+                         ${isCritical ? 'Sim' : 'Não'}
+                    </td>
+                    <td>
+                        <button onclick="deleteActivity('${activity.id}')"
+                                class="text-red-500 hover:text-red-700 font-semibold transition duration-150 ease-in-out p-1 rounded-full hover:bg-red-50">
+                            Remover
+                        </button>
+                    </td>
+                `;
+                elements.activitiesList.appendChild(row);
+            });
+
+            updateJsonOutput();
+            // O drawGanttChart já foi chamado no início desta função
+        }
+
+        // Função para adicionar uma nova atividade
+        function addActivity(event) {
+            event.preventDefault();
+
+            const newId = document.getElementById('activity_id').value.trim();
+            const name = document.getElementById('activity_name').value.trim();
+            const dependsRaw = document.getElementById('activity_depends').value.trim();
+            const timeValue = parseInt(document.getElementById('activity_time').value, 10);
+            const unit = document.getElementById('activity_unit').value; // Novo campo
+
+            if (!newId || !name || isNaN(timeValue) || timeValue < 1) {
+                showMessage('Preencha todos os campos obrigatórios corretamente.', true);
+                return;
+            }
+
+            // Converte o tempo para dias úteis (dias = 1x; semanas = 5x)
+            let executionTimeInDays = timeValue;
+            if (unit === 'weeks') {
+                executionTimeInDays = timeValue * 5;
+            }
+
+            // Verifica se o ID já existe
+            const idExists = projectData.atividades.some(a => a.id === newId);
+            if (idExists) {
+                showMessage(`O ID "${newId}" já está sendo usado. Por favor, use um ID único.`, true);
+                return;
+            }
+
+            // Converte a string de dependências em um array de strings
+            const dependsArray = dependsRaw
+                .split(',')
+                .map(d => d.trim())
+                .filter(d => d !== '');
+
+            const newActivity = {
+                id: newId,
+                name: name,
+                depends: dependsArray,
+                // Salva a duração SEMPRE em dias úteis no JSON
+                execution_time: executionTimeInDays 
+            };
+
+            projectData.atividades.push(newActivity);
+            
+            // Ordena as atividades por ID para garantir a ordem correta na tabela e no Gantt
+            projectData.atividades.sort((a, b) => {
+                const idA = parseInt(a.id) || Infinity;
+                const idB = parseInt(b.id) || Infinity;
+                return idA - idB;
             });
 
 
-            // Redesenha o gráfico quando o tamanho da janela mudar (responsividade)
-            window.addEventListener('resize', () => initializeAndDraw(currentProjectData));
+            // Limpa o formulário e sugere o próximo ID (se for numérico)
+            elements.activityForm.reset();
+            // Calcula o próximo ID baseado no maior ID numérico existente
+            const maxId = projectData.atividades.reduce((max, current) => Math.max(max, parseInt(current.id) || 0), 0);
+            const nextId = maxId + 1;
+            // Define o ID sugerido no campo.
+            document.getElementById('activity_id').value = nextId > 0 ? nextId : '1';
+            // Garante que a unidade volte para dias
+            document.getElementById('activity_unit').value = 'days';
 
-            // Inicializa o processo de desenho com os dados vazios
-            initializeAndDraw(currentProjectData);
-        });
+            renderActivities();
+            showMessage(`Atividade "${name}" adicionada com sucesso!`);
+        }
+
+        // Função para deletar uma atividade
+        function deleteActivity(id) {
+            const initialLength = projectData.atividades.length;
+            projectData.atividades = projectData.atividades.filter(activity => activity.id !== id);
+
+            if (projectData.atividades.length < initialLength) {
+                // Remove dependências da atividade deletada em outras atividades
+                projectData.atividades.forEach(activity => {
+                    activity.depends = activity.depends.filter(depId => depId !== id);
+                });
+                
+                renderActivities();
+                showMessage(`Atividade com ID ${id} removida.`);
+            } else {
+                showMessage(`Erro ao remover a atividade com ID ${id}.`, true);
+            }
+        }
+
+        // Função para atualizar o campo de texto JSON
+        function updateJsonOutput() {
+            // Usa JSON.stringify para formatar o objeto JSON com indentação de 2 espaços
+            elements.jsonOutput.value = JSON.stringify(projectData, null, 2);
+        }
+
+        // Função para copiar o JSON para a área de transferência
+        function copyJson() {
+            const jsonText = elements.jsonOutput.value;
+            // Usa execCommand('copy') como fallback para garantir a compatibilidade
+            try {
+                navigator.clipboard.writeText(jsonText).then(() => {
+                    showMessage('JSON copiado para a área de transferência!');
+                }).catch(() => {
+                    // Fallback se o clipboard API falhar
+                    elements.jsonOutput.select();
+                    document.execCommand('copy');
+                    showMessage('JSON copiado para a área de transferência (usando fallback)!');
+                });
+            } catch (err) {
+                elements.jsonOutput.select();
+                document.execCommand('copy');
+                showMessage('JSON copiado para a área de transferência (usando fallback)!');
+            }
+        }
+
+        // Função para exportar e baixar o arquivo JSON
+        function exportJson() {
+            const jsonString = JSON.stringify(projectData, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const filename = projectData.project_name ? projectData.project_name.replace(/ /g, '_') : 'projeto_exportado';
+            a.download = `${filename}.json`;
+            
+            // Simula o clique para iniciar o download
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showMessage('Arquivo JSON baixado com sucesso!');
+        }
+
+        // Inicialização da interface
+        function initialize() {
+            // 1. Preencher os campos de informação do projeto
+            elements.projectName.value = projectData.project_name || '';
+            elements.startDate.value = projectData.Start_date || '';
+
+            // 2. Definir o próximo ID sugerido:
+            const maxId = projectData.atividades.reduce((max, current) => Math.max(max, parseInt(current.id) || 0), 0);
+            const nextId = maxId + 1;
+            document.getElementById('activity_id').value = nextId > 0 ? nextId : '1';
+
+            // 3. Renderizar a lista inicial, saída JSON e o Gráfico de Gantt
+            // O renderActivities chama o drawGanttChart
+            renderActivities();
+            
+            // 4. Configurar listeners do mouse para o Gráfico de Gantt (tooltip) - DEVE SER CHAMADO APENAS UMA VEZ
+            setupGanttListeners();
+
+            // 5. Configurar o listener do formulário (apenas uma vez)
+            if (!elements.activityForm.hasEventListener) {
+                elements.activityForm.addEventListener('submit', addActivity);
+                elements.activityForm.hasEventListener = true;
+            }
+        }
+
+        // Executa a função de inicialização quando a página carrega
+        window.onload = initialize;
     </script>
+
 </body>
 </html>
